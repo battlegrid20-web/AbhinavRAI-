@@ -1,0 +1,354 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Hardened Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTs(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isOptionalString(data, key, maxLen) {
+      return !(key in data) || data[key] == null || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isOptionalInt(data, key) {
+      return !(key in data) || data[key] == null || data[key] is int;
+    }
+
+    // --- Entity Validation Helpers ---
+    function isValidUserProfile(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+             isOptionalString(data, 'email', 200) &&
+             isOptionalString(data, 'phone', 30) &&
+             data.language is string && data.language in ['en', 'hi'] &&
+             data.darkMode is bool &&
+             data.notificationsEnabled is bool &&
+             data.deletionRequested is bool &&
+             isValidTs(data.createdAt) &&
+             isValidTs(data.updatedAt);
+    }
+
+    function isValidShop(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.shopName is string && data.shopName.size() >= 1 && data.shopName.size() <= 120 &&
+             data.ownerName is string && data.ownerName.size() >= 1 && data.ownerName.size() <= 100 &&
+             data.mobileNumber is string && data.mobileNumber.size() >= 6 && data.mobileNumber.size() <= 20 &&
+             data.shopAddress is string && data.shopAddress.size() >= 1 && data.shopAddress.size() <= 300 &&
+             data.businessCategory is string && data.businessCategory.size() >= 1 && data.businessCategory.size() <= 80 &&
+             isOptionalString(data, 'gstNumber', 30) &&
+             isOptionalString(data, 'logoUri', 1000) &&
+             data.invoiceCounter is int && data.invoiceCounter >= 0 &&
+             isValidTs(data.createdAt) &&
+             isValidTs(data.updatedAt);
+    }
+
+    function isValidCustomer(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+             data.mobileNumber is string && data.mobileNumber.size() >= 6 && data.mobileNumber.size() <= 20 &&
+             isOptionalString(data, 'address', 300) &&
+             isOptionalString(data, 'notes', 500) &&
+             data.openingBalancePaise is int &&
+             data.totalUdharPaise is int && data.totalUdharPaise >= 0 &&
+             data.totalReceivedPaise is int && data.totalReceivedPaise >= 0 &&
+             data.netBalancePaise is int &&
+             isOptionalInt(data, 'dueDateMillis') &&
+             data.archived is bool &&
+             (!('lastTransactionAt' in data) || data.lastTransactionAt == null || isValidTs(data.lastTransactionAt)) &&
+             isValidTs(data.createdAt) &&
+             isValidTs(data.updatedAt);
+    }
+
+    function isValidTransaction(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.customerId is string && isValidId(data.customerId) &&
+             data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 100 &&
+             data.type is string && data.type in ['GAVE', 'GOT', 'ADJUSTMENT', 'REVERSAL'] &&
+             data.amountPaise is int && data.amountPaise > 0 && data.amountPaise <= 10000000000 &&
+             isOptionalString(data, 'notes', 500) &&
+             data.entryDateMillis is int && data.entryDateMillis > 0 &&
+             isOptionalInt(data, 'dueDateMillis') &&
+             isOptionalString(data, 'invoiceId', 128) &&
+             isOptionalString(data, 'reversedEntryId', 128) &&
+             data.reversed is bool &&
+             data.balanceAfterPaise is int &&
+             isValidTs(data.createdAt) &&
+             isValidTs(data.updatedAt);
+    }
+
+    function isValidProduct(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 80 &&
+             data.sku is string && data.sku.size() <= 60 &&
+             data.purchasePricePaise is int && data.purchasePricePaise >= 0 &&
+             data.sellingPricePaise is int && data.sellingPricePaise >= 0 &&
+             data.gstPercent is int && data.gstPercent >= 0 && data.gstPercent <= 28 &&
+             data.availableStock is int && data.availableStock >= 0 &&
+             data.lowStockLimit is int && data.lowStockLimit >= 0 &&
+             data.unit is string && data.unit.size() >= 1 && data.unit.size() <= 20 &&
+             isValidTs(data.createdAt) &&
+             isValidTs(data.updatedAt);
+    }
+
+    function isValidInventoryLog(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.productId is string && isValidId(data.productId) &&
+             data.productName is string && data.productName.size() >= 1 && data.productName.size() <= 120 &&
+             data.movementType is string && data.movementType in ['IN', 'OUT', 'ADJUSTMENT', 'SALE'] &&
+             data.quantityDelta is int &&
+             data.previousStock is int && data.previousStock >= 0 &&
+             data.newStock is int && data.newStock >= 0 &&
+             isOptionalString(data, 'reason', 300) &&
+             isValidTs(data.createdAt);
+    }
+
+    function isValidInvoice(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.invoiceNumber is string && data.invoiceNumber.size() >= 1 && data.invoiceNumber.size() <= 60 &&
+             isOptionalString(data, 'customerId', 128) &&
+             data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 100 &&
+             isOptionalString(data, 'customerMobile', 20) &&
+             data.gstBill is bool &&
+             data.items is list && data.items.size() >= 1 && data.items.size() <= 100 && data.items[0] is map &&
+             data.subtotalPaise is int && data.subtotalPaise >= 0 &&
+             data.discountPaise is int && data.discountPaise >= 0 &&
+             data.taxPaise is int && data.taxPaise >= 0 &&
+             data.totalPaise is int && data.totalPaise >= 0 &&
+             data.paidPaise is int && data.paidPaise >= 0 && data.paidPaise <= data.totalPaise &&
+             data.paymentStatus is string && data.paymentStatus in ['PAID', 'UNPAID', 'PARTIAL'] &&
+             isOptionalString(data, 'notes', 500) &&
+             data.invoiceDateMillis is int && data.invoiceDateMillis > 0 &&
+             isValidTs(data.createdAt) &&
+             isValidTs(data.updatedAt);
+    }
+
+    function isValidReminder(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.customerId is string && isValidId(data.customerId) &&
+             data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 100 &&
+             data.customerMobile is string && data.customerMobile.size() >= 6 && data.customerMobile.size() <= 20 &&
+             data.pendingAmountPaise is int && data.pendingAmountPaise > 0 &&
+             isOptionalInt(data, 'dueDateMillis') &&
+             data.channel is string && data.channel in ['WHATSAPP', 'SMS', 'SHARE'] &&
+             data.message is string && data.message.size() >= 1 && data.message.size() <= 1000 &&
+             data.launchStatus is string && data.launchStatus == 'INTENT_LAUNCHED' &&
+             isValidTs(data.createdAt);
+    }
+
+    function isValidReport(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.reportType is string && data.reportType in ['DAILY', 'WEEKLY', 'MONTHLY', 'CUSTOM'] &&
+             data.periodLabel is string && data.periodLabel.size() >= 1 && data.periodLabel.size() <= 100 &&
+             data.startMillis is int && data.startMillis > 0 &&
+             data.endMillis is int && data.endMillis >= data.startMillis &&
+             data.totalSalesPaise is int && data.totalSalesPaise >= 0 &&
+             data.totalCollectionsPaise is int && data.totalCollectionsPaise >= 0 &&
+             data.totalUdharPaise is int && data.totalUdharPaise >= 0 &&
+             data.totalPaymentsPaise is int && data.totalPaymentsPaise >= 0 &&
+             isValidTs(data.createdAt);
+    }
+
+    // --- Collection Match Rules ---
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'language', 'darkMode', 'notificationsEnabled', 'deletionRequested', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'email', 'phone', 'language', 'darkMode', 'notificationsEnabled', 'deletionRequested', 'createdAt', 'updatedAt']) &&
+                       isValidUserProfile(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'phone', 'language', 'darkMode', 'notificationsEnabled', 'deletionRequested', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // Shops
+      match /shops/{shopId} {
+        allow get: if isOwner(userId) && isValidId(shopId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(shopId) &&
+                         incoming().keys().hasAll(['userId', 'shopName', 'ownerName', 'mobileNumber', 'shopAddress', 'businessCategory', 'invoiceCounter', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'shopName', 'ownerName', 'mobileNumber', 'shopAddress', 'businessCategory', 'gstNumber', 'logoUri', 'invoiceCounter', 'createdAt', 'updatedAt']) &&
+                         isValidShop(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(shopId) &&
+                         isValidShop(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['shopName', 'ownerName', 'mobileNumber', 'shopAddress', 'businessCategory', 'gstNumber', 'logoUri', 'invoiceCounter', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(shopId);
+      }
+
+      // Customers
+      match /customers/{customerId} {
+        allow get: if isOwner(userId) && isValidId(customerId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(customerId) &&
+                         incoming().keys().hasAll(['userId', 'name', 'mobileNumber', 'openingBalancePaise', 'totalUdharPaise', 'totalReceivedPaise', 'netBalancePaise', 'archived', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'name', 'mobileNumber', 'address', 'notes', 'openingBalancePaise', 'totalUdharPaise', 'totalReceivedPaise', 'netBalancePaise', 'dueDateMillis', 'archived', 'lastTransactionAt', 'createdAt', 'updatedAt']) &&
+                         isValidCustomer(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(customerId) &&
+                         isValidCustomer(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['name', 'mobileNumber', 'address', 'notes', 'openingBalancePaise', 'totalUdharPaise', 'totalReceivedPaise', 'netBalancePaise', 'dueDateMillis', 'archived', 'lastTransactionAt', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(customerId);
+      }
+
+      // Digital Udhar Khata Transactions (Never silently deleted; reversal updates `reversed` flag only)
+      match /transactions/{transactionId} {
+        allow get: if isOwner(userId) && isValidId(transactionId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(transactionId) &&
+                         incoming().keys().hasAll(['userId', 'customerId', 'customerName', 'type', 'amountPaise', 'entryDateMillis', 'reversed', 'balanceAfterPaise', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'customerId', 'customerName', 'type', 'amountPaise', 'notes', 'entryDateMillis', 'dueDateMillis', 'invoiceId', 'reversedEntryId', 'reversed', 'balanceAfterPaise', 'createdAt', 'updatedAt']) &&
+                         isValidTransaction(incoming(), userId) &&
+                         existsAfter(/databases/$(database)/documents/users/$(userId)/customers/$(incoming().customerId));
+
+        // Only allow marking an active transaction as reversed (immutable financial amounts & types)
+        allow update: if isOwner(userId) &&
+                         isValidId(transactionId) &&
+                         isValidTransaction(incoming(), userId) &&
+                         existing().reversed == false &&
+                         incoming().reversed == true &&
+                         incoming().userId == existing().userId &&
+                         incoming().customerId == existing().customerId &&
+                         incoming().type == existing().type &&
+                         incoming().amountPaise == existing().amountPaise &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['reversed', 'notes', 'updatedAt']);
+
+        allow delete: if false;
+      }
+
+      // Products (Inventory)
+      match /products/{productId} {
+        allow get: if isOwner(userId) && isValidId(productId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(productId) &&
+                         incoming().keys().hasAll(['userId', 'name', 'category', 'sku', 'purchasePricePaise', 'sellingPricePaise', 'gstPercent', 'availableStock', 'lowStockLimit', 'unit', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'name', 'category', 'sku', 'purchasePricePaise', 'sellingPricePaise', 'gstPercent', 'availableStock', 'lowStockLimit', 'unit', 'createdAt', 'updatedAt']) &&
+                         isValidProduct(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(productId) &&
+                         isValidProduct(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['name', 'category', 'sku', 'purchasePricePaise', 'sellingPricePaise', 'gstPercent', 'availableStock', 'lowStockLimit', 'unit', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(productId);
+      }
+
+      // Inventory Stock History Logs (Append-only)
+      match /inventory_logs/{logId} {
+        allow get: if isOwner(userId) && isValidId(logId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(logId) &&
+                         incoming().keys().hasAll(['userId', 'productId', 'productName', 'movementType', 'quantityDelta', 'previousStock', 'newStock', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'productId', 'productName', 'movementType', 'quantityDelta', 'previousStock', 'newStock', 'reason', 'createdAt']) &&
+                         isValidInventoryLog(incoming(), userId);
+
+        allow update, delete: if false;
+      }
+
+      // Invoices
+      match /invoices/{invoiceId} {
+        allow get: if isOwner(userId) && isValidId(invoiceId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(invoiceId) &&
+                         incoming().keys().hasAll(['userId', 'invoiceNumber', 'customerName', 'gstBill', 'items', 'subtotalPaise', 'discountPaise', 'taxPaise', 'totalPaise', 'paidPaise', 'paymentStatus', 'invoiceDateMillis', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'invoiceNumber', 'customerId', 'customerName', 'customerMobile', 'gstBill', 'items', 'subtotalPaise', 'discountPaise', 'taxPaise', 'totalPaise', 'paidPaise', 'paymentStatus', 'notes', 'invoiceDateMillis', 'createdAt', 'updatedAt']) &&
+                         isValidInvoice(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(invoiceId) &&
+                         isValidInvoice(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['paidPaise', 'paymentStatus', 'notes', 'updatedAt']);
+
+        allow delete: if false;
+      }
+
+      // Payment Reminders (Append-only)
+      match /reminders/{reminderId} {
+        allow get: if isOwner(userId) && isValidId(reminderId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(reminderId) &&
+                         incoming().keys().hasAll(['userId', 'customerId', 'customerName', 'customerMobile', 'pendingAmountPaise', 'channel', 'message', 'launchStatus', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'customerId', 'customerName', 'customerMobile', 'pendingAmountPaise', 'dueDateMillis', 'channel', 'message', 'launchStatus', 'createdAt']) &&
+                         isValidReminder(incoming(), userId);
+
+        allow update, delete: if false;
+      }
+
+      // Reports
+      match /reports/{reportId} {
+        allow get: if isOwner(userId) && isValidId(reportId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(reportId) &&
+                         incoming().keys().hasAll(['userId', 'reportType', 'periodLabel', 'startMillis', 'endMillis', 'totalSalesPaise', 'totalCollectionsPaise', 'totalUdharPaise', 'totalPaymentsPaise', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'reportType', 'periodLabel', 'startMillis', 'endMillis', 'totalSalesPaise', 'totalCollectionsPaise', 'totalUdharPaise', 'totalPaymentsPaise', 'createdAt']) &&
+                         isValidReport(incoming(), userId);
+
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(reportId);
+      }
+    }
+  }
+}

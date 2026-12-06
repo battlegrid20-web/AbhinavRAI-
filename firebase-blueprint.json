@@ -1,0 +1,221 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Merchant account preferences and profile settings.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the merchant." },
+        "displayName": { "type": "string", "description": "Account display name." },
+        "email": { "type": "string", "description": "Account email address if available." },
+        "phone": { "type": "string", "description": "Registered mobile number." },
+        "language": { "type": "string", "enum": ["en", "hi"], "description": "Preferred app language." },
+        "darkMode": { "type": "boolean", "description": "Whether dark theme is enabled." },
+        "notificationsEnabled": { "type": "boolean", "description": "Whether local alerts/reminders are enabled." },
+        "deletionRequested": { "type": "boolean", "description": "Whether account deletion was requested." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["userId", "displayName", "language", "darkMode", "notificationsEnabled", "deletionRequested", "createdAt", "updatedAt"]
+    },
+    "Shop": {
+      "title": "Shop",
+      "description": "Shop profile and invoice sequence metadata owned by a single merchant.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "shopName": { "type": "string" },
+        "ownerName": { "type": "string" },
+        "mobileNumber": { "type": "string" },
+        "shopAddress": { "type": "string" },
+        "businessCategory": { "type": "string" },
+        "gstNumber": { "type": "string" },
+        "logoUri": { "type": "string" },
+        "invoiceCounter": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "shopName", "ownerName", "mobileNumber", "shopAddress", "businessCategory", "invoiceCounter", "createdAt", "updatedAt"]
+    },
+    "Customer": {
+      "title": "Customer",
+      "description": "Customer ledger profile with cached balance totals in paise.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "mobileNumber": { "type": "string" },
+        "address": { "type": "string" },
+        "notes": { "type": "string" },
+        "openingBalancePaise": { "type": "integer" },
+        "totalUdharPaise": { "type": "integer" },
+        "totalReceivedPaise": { "type": "integer" },
+        "netBalancePaise": { "type": "integer" },
+        "dueDateMillis": { "type": "integer" },
+        "archived": { "type": "boolean" },
+        "lastTransactionAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "mobileNumber", "openingBalancePaise", "totalUdharPaise", "totalReceivedPaise", "netBalancePaise", "archived", "createdAt", "updatedAt"]
+    },
+    "KhataTransaction": {
+      "title": "KhataTransaction",
+      "description": "Immutable digital udhar ledger entry (GAVE, GOT, ADJUSTMENT, REVERSAL).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "customerId": { "type": "string" },
+        "customerName": { "type": "string" },
+        "type": { "type": "string", "enum": ["GAVE", "GOT", "ADJUSTMENT", "REVERSAL"] },
+        "amountPaise": { "type": "integer" },
+        "notes": { "type": "string" },
+        "entryDateMillis": { "type": "integer" },
+        "dueDateMillis": { "type": "integer" },
+        "invoiceId": { "type": "string" },
+        "reversedEntryId": { "type": "string" },
+        "reversed": { "type": "boolean" },
+        "balanceAfterPaise": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "customerId", "customerName", "type", "amountPaise", "entryDateMillis", "reversed", "balanceAfterPaise", "createdAt", "updatedAt"]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "Inventory product item with pricing in paise and stock thresholds.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "category": { "type": "string" },
+        "sku": { "type": "string" },
+        "purchasePricePaise": { "type": "integer" },
+        "sellingPricePaise": { "type": "integer" },
+        "gstPercent": { "type": "integer" },
+        "availableStock": { "type": "integer" },
+        "lowStockLimit": { "type": "integer" },
+        "unit": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "category", "sku", "purchasePricePaise", "sellingPricePaise", "gstPercent", "availableStock", "lowStockLimit", "unit", "createdAt", "updatedAt"]
+    },
+    "InventoryLog": {
+      "title": "InventoryLog",
+      "description": "Audit log of stock IN, OUT, ADJUSTMENT, and SALE movements.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "productId": { "type": "string" },
+        "productName": { "type": "string" },
+        "movementType": { "type": "string", "enum": ["IN", "OUT", "ADJUSTMENT", "SALE"] },
+        "quantityDelta": { "type": "integer" },
+        "previousStock": { "type": "integer" },
+        "newStock": { "type": "integer" },
+        "reason": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "productId", "productName", "movementType", "quantityDelta", "previousStock", "newStock", "createdAt"]
+    },
+    "Invoice": {
+      "title": "Invoice",
+      "description": "GST or Non-GST bill/invoice with itemized totals in paise.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "invoiceNumber": { "type": "string" },
+        "customerId": { "type": "string" },
+        "customerName": { "type": "string" },
+        "customerMobile": { "type": "string" },
+        "gstBill": { "type": "boolean" },
+        "items": { "type": "array" },
+        "subtotalPaise": { "type": "integer" },
+        "discountPaise": { "type": "integer" },
+        "taxPaise": { "type": "integer" },
+        "totalPaise": { "type": "integer" },
+        "paidPaise": { "type": "integer" },
+        "paymentStatus": { "type": "string", "enum": ["PAID", "UNPAID", "PARTIAL"] },
+        "notes": { "type": "string" },
+        "invoiceDateMillis": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "invoiceNumber", "customerName", "gstBill", "items", "subtotalPaise", "discountPaise", "taxPaise", "totalPaise", "paidPaise", "paymentStatus", "invoiceDateMillis", "createdAt", "updatedAt"]
+    },
+    "PaymentReminder": {
+      "title": "PaymentReminder",
+      "description": "Payment reminder log triggered by the merchant via WhatsApp, SMS, or Share.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "customerId": { "type": "string" },
+        "customerName": { "type": "string" },
+        "customerMobile": { "type": "string" },
+        "pendingAmountPaise": { "type": "integer" },
+        "dueDateMillis": { "type": "integer" },
+        "channel": { "type": "string", "enum": ["WHATSAPP", "SMS", "SHARE"] },
+        "message": { "type": "string" },
+        "launchStatus": { "type": "string", "enum": ["INTENT_LAUNCHED"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "customerId", "customerName", "customerMobile", "pendingAmountPaise", "channel", "message", "launchStatus", "createdAt"]
+    },
+    "BusinessReport": {
+      "title": "BusinessReport",
+      "description": "Saved business financial summary report snapshot.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "reportType": { "type": "string", "enum": ["DAILY", "WEEKLY", "MONTHLY", "CUSTOM"] },
+        "periodLabel": { "type": "string" },
+        "startMillis": { "type": "integer" },
+        "endMillis": { "type": "integer" },
+        "totalSalesPaise": { "type": "integer" },
+        "totalCollectionsPaise": { "type": "integer" },
+        "totalUdharPaise": { "type": "integer" },
+        "totalPaymentsPaise": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "reportType", "periodLabel", "startMillis", "endMillis", "totalSalesPaise", "totalCollectionsPaise", "totalUdharPaise", "totalPaymentsPaise", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Merchant account profile and app settings."
+    },
+    "/users/{userId}/shops/{shopId}": {
+      "schema": { "$ref": "#/entities/Shop" },
+      "description": "Shop profile owned by the authenticated user."
+    },
+    "/users/{userId}/customers/{customerId}": {
+      "schema": { "$ref": "#/entities/Customer" },
+      "description": "Customer records and aggregated Udhar balance per shop."
+    },
+    "/users/{userId}/transactions/{transactionId}": {
+      "schema": { "$ref": "#/entities/KhataTransaction" },
+      "description": "Immutable Udhar Khata transaction ledger entries."
+    },
+    "/users/{userId}/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Inventory catalog products for the shop."
+    },
+    "/users/{userId}/inventory_logs/{logId}": {
+      "schema": { "$ref": "#/entities/InventoryLog" },
+      "description": "Stock movement audit history."
+    },
+    "/users/{userId}/invoices/{invoiceId}": {
+      "schema": { "$ref": "#/entities/Invoice" },
+      "description": "GST and Non-GST bills and invoices."
+    },
+    "/users/{userId}/reminders/{reminderId}": {
+      "schema": { "$ref": "#/entities/PaymentReminder" },
+      "description": "History of payment reminders launched for customers."
+    },
+    "/users/{userId}/reports/{reportId}": {
+      "schema": { "$ref": "#/entities/BusinessReport" },
+      "description": "Saved business report snapshots."
+    }
+  }
+}

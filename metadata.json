@@ -1,0 +1,6 @@
+{
+  "name": "Book Digital Work",
+  "description": "Your Business, Your Digital Khata — Indian shopkeeper digital udhar khata, customer ledger, payment reminders, inventory, and GST billing app.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
